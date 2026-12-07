@@ -2,3 +2,4 @@ PySide6-Essentials>=6.6
 
 # 可选：OCR 文字识别（不安装则 OCR 按钮会提示未安装）
 rapidocr>=3.0
+onnxruntime>=1.16

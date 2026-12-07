@@ -1,0 +1,60 @@
+name: Build Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build portable (one-dir)
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed --onedir
+          --name PicPin --icon picpin.ico --collect-all rapidocr main.py
+
+      - name: Build single file
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed --onefile
+          --name PicPin --icon picpin.ico --collect-all rapidocr main.py
+
+      - name: Package portable zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\PicPin\* -DestinationPath PicPin-portable.zip -Force
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PicPin-windows
+          path: |
+            dist/PicPin.exe
+            PicPin-portable.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/PicPin.exe
+            PicPin-portable.zip
+          generate_release_notes: true
