@@ -30,6 +30,8 @@ from .screen import capture_screens
 
 HOTKEY_SNIP = 1
 HOTKEY_PIN = 2
+HOTKEY_PASSTHROUGH = 3
+HOTKEY_RESTORE = 4
 
 
 class TrayApp(QObject):
@@ -78,7 +80,9 @@ class TrayApp(QObject):
         menu.addSeparator()
         menu.addAction("隐藏所有贴图", self.pin_manager.hide_all)
         menu.addAction("显示所有贴图", self.pin_manager.show_all)
-        menu.addAction("恢复贴图的鼠标交互", self._restore_mouse)
+        menu.addAction(
+            f"恢复贴图的鼠标交互  ({CONFIG['hotkey_restore']})", self._restore_mouse
+        )
         menu.addSeparator()
         menu.addAction("关于", self.show_about)
         menu.addAction("退出", self.quit)
@@ -94,27 +98,47 @@ class TrayApp(QObject):
             self.start_snip()
         elif hotkey_id == HOTKEY_PIN:
             self.paste_pin()
+        elif hotkey_id == HOTKEY_PASSTHROUGH:
+            self.toggle_pass_through()
+        elif hotkey_id == HOTKEY_RESTORE:
+            self._restore_mouse()
+
+    def _bind_with_fallback(
+        self,
+        hotkey_id: int,
+        key: str,
+        fallbacks: tuple[str, ...],
+        changed: list[tuple[str, str]],
+    ) -> None:
+        value = str(CONFIG[key])
+        if self.hotkeys.bind(hotkey_id, value):
+            return
+        for alt in fallbacks:
+            if alt == value:
+                continue
+            if self.hotkeys.bind(hotkey_id, alt):
+                CONFIG[key] = alt
+                changed.append((value, alt))
+                return
 
     def apply_hotkeys(self) -> None:
         changed: list[tuple[str, str]] = []
-        snip = str(CONFIG["hotkey_snip"])
-        if not self.hotkeys.bind(HOTKEY_SNIP, snip):
-            for alt in ("Ctrl+Alt+A", "Ctrl+Shift+A", "Ctrl+F1", "PrintScreen"):
-                if alt == snip:
-                    continue
-                if self.hotkeys.bind(HOTKEY_SNIP, alt):
-                    CONFIG["hotkey_snip"] = alt
-                    changed.append((snip, alt))
-                    break
-        pin = str(CONFIG["hotkey_pin"])
-        if not self.hotkeys.bind(HOTKEY_PIN, pin):
-            for alt in ("Ctrl+Alt+P", "Ctrl+Alt+V", "Ctrl+F3"):
-                if alt == pin:
-                    continue
-                if self.hotkeys.bind(HOTKEY_PIN, alt):
-                    CONFIG["hotkey_pin"] = alt
-                    changed.append((pin, alt))
-                    break
+        self._bind_with_fallback(
+            HOTKEY_SNIP, "hotkey_snip",
+            ("Ctrl+Alt+A", "Ctrl+Shift+A", "Ctrl+F1", "PrintScreen"), changed,
+        )
+        self._bind_with_fallback(
+            HOTKEY_PIN, "hotkey_pin",
+            ("Ctrl+Alt+P", "Ctrl+Alt+V", "Ctrl+F3"), changed,
+        )
+        self._bind_with_fallback(
+            HOTKEY_PASSTHROUGH, "hotkey_passthrough",
+            ("Ctrl+Alt+T", "Ctrl+Shift+T", "Ctrl+F9"), changed,
+        )
+        self._bind_with_fallback(
+            HOTKEY_RESTORE, "hotkey_restore",
+            ("Ctrl+Alt+R", "Ctrl+Shift+R", "Ctrl+F10"), changed,
+        )
         if changed:
             CONFIG.save()
             detail = "；".join(f"{a} 已被占用，改用 {b}" for a, b in changed)
@@ -128,6 +152,27 @@ class TrayApp(QObject):
         if len(actions) >= 2:
             actions[0].setText(f"截图  ({CONFIG['hotkey_snip']})")
             actions[1].setText(f"粘贴为贴图  ({CONFIG['hotkey_pin']})")
+        for action in actions:
+            if action.text().startswith("恢复贴图的鼠标交互"):
+                action.setText(
+                    f"恢复贴图的鼠标交互  ({CONFIG['hotkey_restore']})"
+                )
+
+    def toggle_pass_through(self) -> None:
+        pin = self.pin_manager.pin_at(QCursor.pos())
+        if pin is None:
+            self.tray.showMessage(
+                APP_NAME, "鼠标下没有贴图", QSystemTrayIcon.Information, 1800
+            )
+            return
+        pin.set_pass_through(not pin.pass_through)
+        state = "开启" if pin.pass_through else "关闭"
+        self.tray.showMessage(
+            APP_NAME,
+            f"已{state}鼠标穿透（{CONFIG['hotkey_passthrough']}）",
+            QSystemTrayIcon.Information,
+            1500,
+        )
 
     def apply_startup(self) -> None:
         command = self._startup_command()
@@ -306,7 +351,10 @@ class TrayApp(QObject):
     def _restore_mouse(self) -> None:
         count = self.pin_manager.restore_mouse()
         self.tray.showMessage(
-            APP_NAME, f"已恢复 {count} 张贴图的鼠标交互", QSystemTrayIcon.Information, 1500
+            APP_NAME,
+            f"已恢复 {count} 张贴图的鼠标交互（{CONFIG['hotkey_restore']}）",
+            QSystemTrayIcon.Information,
+            1500,
         )
 
     def show_about(self) -> None:
@@ -317,13 +365,18 @@ class TrayApp(QObject):
             "一个用 Python + Qt 实现的截图 / 贴图工具。<br><br>"
             "<b>快捷键</b><br>"
             f"{CONFIG['hotkey_snip']} 截图与标注<br>"
-            f"{CONFIG['hotkey_pin']} 剪贴板内容贴图<br><br>"
+            f"{CONFIG['hotkey_pin']} 剪贴板内容贴图<br>"
+            f"{CONFIG['hotkey_passthrough']} 切换鼠标下贴图的穿透<br>"
+            f"{CONFIG['hotkey_restore']} 恢复所有贴图的鼠标交互<br><br>"
             "<b>截图界面</b><br>"
             "Enter / 双击：复制　Ctrl+S：保存　Ctrl+T：贴图<br>"
             "R 矩形　E 椭圆　A 箭头　L 直线　P 画笔　H 荧光笔<br>"
             "T 文字（多行，Ctrl+Enter 确认）　N 序号　M 马赛克　B 模糊<br>"
             "V 编辑标注（选中后可拖动/缩放，Delete 删除）　X 橡皮<br>"
             "C 复制光标颜色　Ctrl+Z / Ctrl+Y：撤销 / 重做　Esc：取消<br><br>"
+            "<b>贴图</b><br>"
+            "拖动边缘/角可缩放；滚轮缩放；Ctrl+滚轮透明度；"
+            "右键拖动旋转；双击关闭<br><br>"
             f"历史目录：{history_dir()}",
         )
 

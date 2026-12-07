@@ -13,6 +13,8 @@ APP_VERSION = "1.0.0"
 DEFAULTS = {
     "hotkey_snip": "F1",
     "hotkey_pin": "F3",
+    "hotkey_passthrough": "Ctrl+Alt+T",
+    "hotkey_restore": "Ctrl+Alt+R",
     "play_sound": True,
     "show_magnifier": True,
     "show_color": True,

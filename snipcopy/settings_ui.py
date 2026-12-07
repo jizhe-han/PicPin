@@ -56,8 +56,16 @@ class SettingsDialog(QDialog):
         form_keys = QFormLayout(box_keys)
         self.hotkey_snip = QKeySequenceEdit(QKeySequence(str(CONFIG["hotkey_snip"])))
         self.hotkey_pin = QKeySequenceEdit(QKeySequence(str(CONFIG["hotkey_pin"])))
+        self.hotkey_pass = QKeySequenceEdit(
+            QKeySequence(str(CONFIG["hotkey_passthrough"]))
+        )
+        self.hotkey_restore = QKeySequenceEdit(
+            QKeySequence(str(CONFIG["hotkey_restore"]))
+        )
         form_keys.addRow("截图 / 标注：", self.hotkey_snip)
         form_keys.addRow("粘贴为贴图：", self.hotkey_pin)
+        form_keys.addRow("鼠标穿透：", self.hotkey_pass)
+        form_keys.addRow("恢复鼠标交互：", self.hotkey_restore)
         lay.addWidget(box_keys)
 
         box_behavior = QGroupBox("行为", self)
@@ -182,21 +190,29 @@ class SettingsDialog(QDialog):
     def _accept(self) -> None:
         snip = self.hotkey_snip.keySequence().toString(QKeySequence.PortableText)
         pin = self.hotkey_pin.keySequence().toString(QKeySequence.PortableText)
-        if not snip or not pin:
-            QMessageBox.warning(self, "快捷键", "快捷键不能为空。")
-            return
-        if not winapi.parse_hotkey(snip):
-            QMessageBox.warning(self, "快捷键", f"无法识别快捷键：{snip}")
-            return
-        if not winapi.parse_hotkey(pin):
-            QMessageBox.warning(self, "快捷键", f"无法识别快捷键：{pin}")
-            return
-        if snip == pin:
-            QMessageBox.warning(self, "快捷键", "两个快捷键不能相同。")
+        passthrough = self.hotkey_pass.keySequence().toString(QKeySequence.PortableText)
+        restore = self.hotkey_restore.keySequence().toString(QKeySequence.PortableText)
+        values = [
+            ("截图 / 标注", snip),
+            ("粘贴为贴图", pin),
+            ("鼠标穿透", passthrough),
+            ("恢复鼠标交互", restore),
+        ]
+        for label, value in values:
+            if not value:
+                QMessageBox.warning(self, "快捷键", f"“{label}”快捷键不能为空。")
+                return
+            if not winapi.parse_hotkey(value):
+                QMessageBox.warning(self, "快捷键", f"无法识别快捷键：{value}")
+                return
+        if len({value for _label, value in values}) != len(values):
+            QMessageBox.warning(self, "快捷键", "四个快捷键不能重复。")
             return
 
         CONFIG["hotkey_snip"] = snip
         CONFIG["hotkey_pin"] = pin
+        CONFIG["hotkey_passthrough"] = passthrough
+        CONFIG["hotkey_restore"] = restore
         CONFIG["play_sound"] = self.chk_sound.isChecked()
         CONFIG["show_magnifier"] = self.chk_magnifier.isChecked()
         CONFIG["show_color"] = self.chk_color.isChecked()

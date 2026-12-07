@@ -63,6 +63,12 @@ class PinWindow(QWidget):
         self._start_pos = QPoint()
         self._angle0 = 0.0
 
+        self._resizing = False
+        self._resize_handle = ""
+        self._resize_anchor = QPointF()
+        self._resize_zoom0 = 1.0
+        self._resize_start_dist = 0.0
+
         self._center: QPointF | None = None
         self._resize_window()
 
@@ -116,6 +122,126 @@ class PinWindow(QWidget):
         w0 = self.base_w * self.zoom
         h0 = self.base_h * self.zoom
         return QRectF(-w0 / 2, -h0 / 2, w0, h0)
+
+    # ---------- 边缘缩放 ----------
+    def _local_coords(self, global_point: QPoint) -> QPointF:
+        if self._center is None:
+            self._sync_center()
+        cx, cy = self._center.x(), self._center.y()
+        dx = global_point.x() - cx
+        dy = global_point.y() - cy
+        a = math.radians(self.angle)
+        cos_a, sin_a = math.cos(a), math.sin(a)
+        return QPointF(dx * cos_a + dy * sin_a, -dx * sin_a + dy * cos_a)
+
+    def _resize_handle_at(self, global_point: QPoint) -> str:
+        lp = self._local_coords(global_point)
+        hw = self.base_w * self.zoom / 2
+        hh = self.base_h * self.zoom / 2
+        t = 9.0
+        near_l = abs(lp.x() + hw) <= t
+        near_r = abs(lp.x() - hw) <= t
+        near_t = abs(lp.y() + hh) <= t
+        near_b = abs(lp.y() - hh) <= t
+        within_x = abs(lp.x()) <= hw + t
+        within_y = abs(lp.y()) <= hh + t
+        if not (within_x and within_y):
+            return ""
+        if near_l and near_t:
+            return "tl"
+        if near_r and near_t:
+            return "tr"
+        if near_l and near_b:
+            return "bl"
+        if near_r and near_b:
+            return "br"
+        if near_l:
+            return "l"
+        if near_r:
+            return "r"
+        if near_t:
+            return "t"
+        if near_b:
+            return "b"
+        return ""
+
+    def _cursor_for_handle(self, handle: str):
+        if handle in ("l", "r"):
+            return Qt.SizeHorCursor
+        if handle in ("t", "b"):
+            return Qt.SizeVerCursor
+        if handle in ("tl", "br"):
+            return Qt.SizeFDiagCursor
+        if handle in ("tr", "bl"):
+            return Qt.SizeBDiagCursor
+        return Qt.OpenHandCursor
+
+    def _begin_resize(self, global_point: QPoint) -> bool:
+        handle = self._resize_handle_at(global_point)
+        if not handle:
+            return False
+        sx = 1 if "r" in handle else -1 if "l" in handle else 0
+        sy = 1 if "b" in handle else -1 if "t" in handle else 0
+        hw = self.base_w * self.zoom / 2
+        hh = self.base_h * self.zoom / 2
+        a = math.radians(self.angle)
+        u = QPointF(math.cos(a), math.sin(a))
+        v = QPointF(-math.sin(a), math.cos(a))
+        anchor_local = QPointF(-sx * hw, -sy * hh)
+        anchor = QPointF(
+            self._center.x() + u.x() * anchor_local.x() + v.x() * anchor_local.y(),
+            self._center.y() + u.y() * anchor_local.x() + v.y() * anchor_local.y(),
+        )
+        self._resizing = True
+        self._resize_handle = handle
+        self._resize_anchor = anchor
+        self._resize_zoom0 = self.zoom
+        self._resize_start_dist = math.hypot(
+            global_point.x() - anchor.x(), global_point.y() - anchor.y()
+        )
+        return True
+
+    def _do_resize(self, global_point: QPoint) -> None:
+        handle = self._resize_handle
+        if not handle or self._center is None:
+            return
+        a = math.radians(self.angle)
+        u = QPointF(math.cos(a), math.sin(a))
+        v = QPointF(-math.sin(a), math.cos(a))
+        d = QPointF(
+            global_point.x() - self._resize_anchor.x(),
+            global_point.y() - self._resize_anchor.y(),
+        )
+        proj_x = d.x() * u.x() + d.y() * u.y()
+        proj_y = d.x() * v.x() + d.y() * v.y()
+        if handle in ("l", "r"):
+            zoom = abs(proj_x) / max(1.0, self.base_w)
+        elif handle in ("t", "b"):
+            zoom = abs(proj_y) / max(1.0, self.base_h)
+        else:
+            dist = math.hypot(d.x(), d.y())
+            zoom = (
+                self._resize_zoom0 * dist / self._resize_start_dist
+                if self._resize_start_dist > 1
+                else self._resize_zoom0
+            )
+        zoom = max(0.05, min(8.0, zoom))
+        sx = 1 if "r" in handle else -1 if "l" in handle else 0
+        sy = 1 if "b" in handle else -1 if "t" in handle else 0
+        new_w = self.base_w * zoom
+        new_h = self.base_h * zoom
+        center = QPointF(
+            self._resize_anchor.x()
+            + u.x() * sx * new_w / 2
+            + v.x() * sy * new_h / 2,
+            self._resize_anchor.y()
+            + u.y() * sx * new_w / 2
+            + v.y() * sy * new_h / 2,
+        )
+        self.zoom = zoom
+        self._center = center
+        self._resize_window()
+        self.update()
 
     # ---------- 绘制 ----------
     def paintEvent(self, _event) -> None:
@@ -174,10 +300,14 @@ class PinWindow(QWidget):
         self.activateWindow()
         self.setFocus()
         if e.button() == Qt.LeftButton:
-            self._drag = True
-            self._start_global = e.globalPosition().toPoint()
-            self._start_pos = self.pos()
-            self.setCursor(Qt.ClosedHandCursor)
+            gp = e.globalPosition().toPoint()
+            if self._begin_resize(gp):
+                self.setCursor(self._cursor_for_handle(self._resize_handle))
+            else:
+                self._drag = True
+                self._start_global = gp
+                self._start_pos = self.pos()
+                self.setCursor(Qt.ClosedHandCursor)
         elif e.button() == Qt.RightButton:
             self._rotating = True
             self._rot_moved = False
@@ -188,8 +318,13 @@ class PinWindow(QWidget):
         e.accept()
 
     def mouseMoveEvent(self, e):
+        gp = e.globalPosition().toPoint()
+        if self._resizing:
+            self._do_resize(gp)
+            e.accept()
+            return
         if self._drag:
-            delta = e.globalPosition().toPoint() - self._start_global
+            delta = gp - self._start_global
             target = self._start_pos + delta
             step = target - self.pos()
             if step.manhattanLength() > 0:
@@ -197,7 +332,6 @@ class PinWindow(QWidget):
             e.accept()
             return
         if self._rotating:
-            gp = e.globalPosition().toPoint()
             a0 = math.atan2(self._start_global.y() - self._rot_cy,
                             self._start_global.x() - self._rot_cx)
             a1 = math.atan2(gp.y() - self._rot_cy, gp.x() - self._rot_cx)
@@ -212,9 +346,20 @@ class PinWindow(QWidget):
             self.update()
             e.accept()
             return
+        if not (e.buttons() & (Qt.LeftButton | Qt.RightButton)):
+            handle = self._resize_handle_at(gp)
+            self.setCursor(
+                self._cursor_for_handle(handle) if handle else Qt.OpenHandCursor
+            )
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self._resizing:
+            self._resizing = False
+            self._resize_handle = ""
+            self.setCursor(Qt.OpenHandCursor)
+            e.accept()
+            return
         if e.button() == Qt.LeftButton and self._drag:
             self._drag = False
             self.setCursor(Qt.OpenHandCursor)
@@ -233,6 +378,9 @@ class PinWindow(QWidget):
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:
+            if self._resize_handle_at(e.globalPosition().toPoint()):
+                e.accept()
+                return
             self.close()
             e.accept()
 
@@ -315,7 +463,7 @@ class PinWindow(QWidget):
         group_menu.addAction("与上一张贴图同组", self._join_last_group)
         group_menu.addAction("独立分组", self._leave_group)
         menu.addSeparator()
-        act = menu.addAction("鼠标穿透")
+        act = menu.addAction(f"鼠标穿透（{CONFIG['hotkey_passthrough']}）")
         act.setCheckable(True)
         act.setChecked(self.pass_through)
         act.toggled.connect(self.set_pass_through)
@@ -394,6 +542,12 @@ class PinManager(QObject):
     def _on_closed(self, pin: PinWindow) -> None:
         if pin in self.pins:
             self.pins.remove(pin)
+
+    def pin_at(self, global_pos: QPoint) -> PinWindow | None:
+        for pin in reversed(self.pins):
+            if pin.isVisible() and pin.geometry().contains(global_pos):
+                return pin
+        return None
 
     def previous_pin(self, pin: PinWindow) -> PinWindow | None:
         try:
