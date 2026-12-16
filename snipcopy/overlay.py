@@ -172,7 +172,7 @@ class Toolbar(QWidget):
 
         for name, tip in (
             ("ocr", "提取文字 (OCR)"),
-            ("copy", "复制到剪贴板 (Enter)"),
+            ("copy", "复制到剪贴板 (Enter/F2)"),
             ("save", "另存为 (Ctrl+S)"),
             ("pin", "贴到屏幕上 (Ctrl+T)"),
             ("close", "取消 (Esc)"),
@@ -1334,7 +1334,7 @@ class Overlay(QWidget):
                 self.update()
             else:
                 self.close()
-        elif key in (Qt.Key_Return, Qt.Key_Enter):
+        elif key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_F2):
             self._finish("copy")
         elif key == Qt.Key_C and mods == Qt.ControlModifier:
             self._finish("copy")

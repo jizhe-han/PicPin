@@ -42,7 +42,7 @@ Windows 截图 / 标注 / 贴图工具，使用 Python + PySide6（Qt6）实现�
 | 剪贴板贴图 | `F3` |
 | 鼠标穿透（鼠标下的贴图） | `Ctrl+Alt+T` |
 | 恢复所有贴图的鼠标交互 | `Ctrl+Alt+R` |
-| 复制并关闭 | `Enter` / 双击选区 / `Ctrl+C` |
+| 复制并关闭 | `Enter` / `F2` / 双击选区 / `Ctrl+C` |
 | 另存为 | `Ctrl+S` |
 | 贴到屏幕 | `Ctrl+T` |
 | 撤销 / 重做 | `Ctrl+Z` / `Ctrl+Y` |

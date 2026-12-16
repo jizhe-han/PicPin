@@ -179,7 +179,7 @@ class SettingsDialog(QDialog):
         form_s.addRow("JPEG 质量：", self.quality_spin)
         lay.addWidget(box_save)
 
-        tip = QLabel("截图界面：Enter 复制、Ctrl+S 保存、Ctrl+T 贴图、C 复制颜色、Esc 取消。")
+        tip = QLabel("截图界面：Enter / F2 复制、Ctrl+S 保存、Ctrl+T 贴图、C 复制颜色、Esc 取消。")
         tip.setWordWrap(True)
         tip.setObjectName("hint")
         lay.addWidget(tip)

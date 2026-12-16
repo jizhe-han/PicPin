@@ -380,7 +380,7 @@ class TrayApp(QObject):
             f"{CONFIG['hotkey_passthrough']} 切换鼠标下贴图的穿透<br>"
             f"{CONFIG['hotkey_restore']} 恢复所有贴图的鼠标交互<br><br>"
             "<b>截图界面</b><br>"
-            "Enter / 双击：复制　Ctrl+S：保存　Ctrl+T：贴图<br>"
+            "Enter / F2 / 双击：复制　Ctrl+S：保存　Ctrl+T：贴图<br>"
             "R 矩形　E 椭圆　A 箭头　L 直线　P 画笔　H 荧光笔<br>"
             "T 文字（多行，Ctrl+Enter 确认）　N 序号　M 马赛克　B 模糊<br>"
             "V 编辑标注（选中后可拖动/缩放，Delete 删除）　X 橡皮<br>"
