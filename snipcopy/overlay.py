@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import icons, theme, winapi
+from . import icons, theme, ui, winapi
 from .config import CONFIG
 from .items import Shape, draw_shape, hit_test, measure_text, render_annotations, shape_path
 from .screen import Shot, color_at, screen_at, virtual_rect
@@ -93,13 +93,14 @@ class Toolbar(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setFocusPolicy(Qt.NoFocus)
         self.setStyleSheet(
-            "#snipbar { background: rgba(32,32,32,242); border: 1px solid #505050;"
-            " border-radius: 9px; }"
-            "QToolButton { border: none; border-radius: 5px; padding: 2px;"
+            "#snipbar { background: rgba(30,37,48,246);"
+            " border: 1px solid rgba(255,255,255,0.14);"
+            " border-radius: 7px; }"
+            "QToolButton { border: none; border-radius: 4px; padding: 3px;"
             " background: transparent; }"
-            "QToolButton:hover { background: #454545; }"
+            "QToolButton:hover { background: #2B3647; }"
             f"QToolButton:checked {{ background: {self.accent.name()}; }}"
-            "QToolButton:pressed { background: #1F6FE0; }"
+            "QToolButton:pressed { background: #1F2937; }"
         )
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 4, 6, 4)
@@ -197,7 +198,7 @@ class Toolbar(QWidget):
     def _sep(self) -> QFrame:
         f = QFrame(self)
         f.setFixedSize(1, 20)
-        f.setStyleSheet("background:#4A4A4A;")
+        f.setStyleSheet("background: rgba(255,255,255,0.16);")
         return f
 
     def _select_tool(self, name: str) -> None:
@@ -244,11 +245,7 @@ class Toolbar(QWidget):
 
     def _show_colors(self) -> None:
         menu = QMenu(self)
-        menu.setStyleSheet(
-            "QMenu { background:#2B2B2B; color:#E8E8E8; border:1px solid #505050; }"
-            "QMenu::item { padding:6px 22px; }"
-            f"QMenu::item:selected {{ background:{self.accent.name()}; }}"
-        )
+        menu.setStyleSheet(ui.menu_qss())
         for c in COLORS:
             act = menu.addAction(c)
             pm = QPixmap(16, 16)
@@ -264,11 +261,7 @@ class Toolbar(QWidget):
 
     def _show_widths(self) -> None:
         menu = QMenu(self)
-        menu.setStyleSheet(
-            "QMenu { background:#2B2B2B; color:#E8E8E8; border:1px solid #505050; }"
-            "QMenu::item { padding:6px 22px; }"
-            f"QMenu::item:selected {{ background:{self.accent.name()}; }}"
-        )
+        menu.setStyleSheet(ui.menu_qss())
         if self._tool == "text":
             for size in FONT_SIZES:
                 act = menu.addAction(f"{size} px")
@@ -626,7 +619,7 @@ class Overlay(QWidget):
             y = rect.top() + 6
         x = max(2.0, min(x, self.width() - w - 2))
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(0, 0, 0, 180))
+        p.setBrush(QColor(17, 24, 39, 205))
         p.drawRoundedRect(QRectF(x, y, w, h), 4, 4)
         p.setPen(QPen(QColor("#FFFFFF")))
         p.drawText(QRectF(x, y, w, h), Qt.AlignCenter, text)
@@ -685,7 +678,7 @@ class Overlay(QWidget):
             if by + boxh > self.height():
                 by = y - boxh - 4
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(0, 0, 0, 195))
+            p.setBrush(QColor(17, 24, 39, 220))
             p.drawRoundedRect(QRectF(x, by, boxw, boxh), 4, 4)
             p.setBrush(color)
             p.setPen(QPen(QColor("#FFFFFF"), 1))
@@ -693,7 +686,7 @@ class Overlay(QWidget):
             p.setPen(QPen(QColor("#FFFFFF")))
             p.drawText(QRectF(x + 26, by + 3, boxw - 30, fm.height() + 2),
                        Qt.AlignVCenter, txt)
-            p.setPen(QPen(QColor("#B8B8B8")))
+            p.setPen(QPen(QColor("#CBD5E1")))
             p.drawText(QRectF(x + 26, by + 3 + fm.height(), boxw - 30, fm.height() + 2),
                        Qt.AlignVCenter, coord)
         p.restore()
@@ -708,7 +701,7 @@ class Overlay(QWidget):
         x = (self.width() - w) / 2
         y = self.height() - h - 70
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(0, 0, 0, 205))
+        p.setBrush(QColor(17, 24, 39, 225))
         p.drawRoundedRect(QRectF(x, y, w, h), 6, 6)
         p.setPen(QPen(QColor("#FFFFFF")))
         p.drawText(QRectF(x, y, w, h), Qt.AlignCenter, self._toast_text)

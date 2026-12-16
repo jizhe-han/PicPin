@@ -18,7 +18,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QMenu, QWidget
 
-from . import theme, winapi
+from . import theme, ui, winapi
 from .config import CONFIG, pins_dir
 from .files import copy_image_to_clipboard, save_image_dialog
 
@@ -440,12 +440,7 @@ class PinWindow(QWidget):
     # ---------- 菜单 ----------
     def _show_menu(self, global_pos: QPoint) -> None:
         menu = QMenu(self)
-        menu.setStyleSheet(
-            "QMenu { background:#2B2B2B; color:#E8E8E8; border:1px solid #505050; }"
-            "QMenu::item { padding:6px 24px; }"
-            f"QMenu::item:selected {{ background:{theme.accent_name()}; }}"
-            "QMenu::separator { height:1px; background:#4A4A4A; margin:4px 8px; }"
-        )
+        menu.setStyleSheet(ui.menu_qss())
         menu.addAction("复制图片\tCtrl+C", lambda: copy_image_to_clipboard(self.image))
         menu.addAction("另存为…\tCtrl+S", lambda: save_image_dialog(self, self.image))
         menu.addSeparator()

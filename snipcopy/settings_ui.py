@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QKeySequence
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -20,40 +20,52 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from . import theme, winapi
+from . import theme, ui, winapi
 from .config import APP_NAME, CONFIG, out_save_dir
-
-STYLE = """
-QDialog { background:#262626; }
-QLabel { color:#DDD; }
-QGroupBox { color:#EEE; border:1px solid #444; border-radius:5px; margin-top:9px; }
-QGroupBox::title { subcontrol-origin: margin; left:10px; padding:0 4px; }
-QCheckBox { color:#DDD; }
-QLineEdit, QComboBox, QSpinBox, QKeySequenceEdit {
-    background:#333; color:#EEE; border:1px solid #4C4C4C; border-radius:4px; padding:4px 6px;
-}
-QPushButton { background:#3A3A3A; color:#EEE; border:1px solid #4E4E4E;
-              border-radius:4px; padding:5px 14px; }
-QPushButton:hover { background:#474747; }
-"""
 
 
 class SettingsDialog(QDialog):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"{APP_NAME} 设置")
-        self.setStyleSheet(STYLE)
-        self.setMinimumWidth(480)
+        self.setStyleSheet(ui.dialog_qss())
+        self.resize(680, 820)
+        self.setMinimumSize(560, 560)
 
-        lay = QVBoxLayout(self)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(22, 18, 22, 16)
+        root.setSpacing(12)
 
-        box_keys = QGroupBox("快捷键", self)
+        title = QLabel("设置")
+        title.setObjectName("title")
+        subtitle = QLabel("截图、贴图与界面偏好")
+        subtitle.setObjectName("subtitle")
+        root.addWidget(title)
+        root.addWidget(subtitle)
+
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        container = QWidget()
+        container.setObjectName("page")
+        lay = QVBoxLayout(container)
+        lay.setContentsMargins(0, 6, 0, 6)
+        lay.setSpacing(4)
+        scroll.setWidget(container)
+        root.addWidget(scroll, 1)
+
+        box_keys = QGroupBox("快捷键", container)
         form_keys = QFormLayout(box_keys)
+        form_keys.setContentsMargins(0, 2, 0, 0)
+        form_keys.setVerticalSpacing(10)
+        form_keys.setHorizontalSpacing(16)
+        form_keys.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form_keys.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.hotkey_snip = QKeySequenceEdit(QKeySequence(str(CONFIG["hotkey_snip"])))
         self.hotkey_pin = QKeySequenceEdit(QKeySequence(str(CONFIG["hotkey_pin"])))
         self.hotkey_pass = QKeySequenceEdit(
@@ -68,8 +80,13 @@ class SettingsDialog(QDialog):
         form_keys.addRow("恢复鼠标交互：", self.hotkey_restore)
         lay.addWidget(box_keys)
 
-        box_behavior = QGroupBox("行为", self)
+        box_behavior = QGroupBox("行为", container)
         form_b = QFormLayout(box_behavior)
+        form_b.setContentsMargins(0, 2, 0, 0)
+        form_b.setVerticalSpacing(10)
+        form_b.setHorizontalSpacing(16)
+        form_b.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form_b.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.chk_sound = QCheckBox("截图后播放提示音")
         self.chk_sound.setChecked(bool(CONFIG["play_sound"]))
         self.chk_magnifier = QCheckBox("显示放大镜")
@@ -95,8 +112,13 @@ class SettingsDialog(QDialog):
         form_b.addRow("放大镜倍率：", self.zoom_combo)
         lay.addWidget(box_behavior)
 
-        box_ui = QGroupBox("界面", self)
+        box_ui = QGroupBox("界面", container)
         form_ui = QFormLayout(box_ui)
+        form_ui.setContentsMargins(0, 2, 0, 0)
+        form_ui.setVerticalSpacing(10)
+        form_ui.setHorizontalSpacing(16)
+        form_ui.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form_ui.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.chk_two_rows = QCheckBox("截图工具栏分两行显示")
         self.chk_two_rows.setChecked(bool(CONFIG["toolbar_two_rows"]))
         form_ui.addRow(self.chk_two_rows)
@@ -121,13 +143,18 @@ class SettingsDialog(QDialog):
         theme_wrap.setLayout(theme_row)
         form_ui.addRow("主题色：", theme_wrap)
         hint = QLabel("主题色在下次截图 / 新建贴图时生效")
-        hint.setStyleSheet("color:#9A9A9A;")
+        hint.setObjectName("hint")
         form_ui.addRow(hint)
         self._update_theme_btn()
         lay.addWidget(box_ui)
 
-        box_save = QGroupBox("保存", self)
+        box_save = QGroupBox("保存", container)
         form_s = QFormLayout(box_save)
+        form_s.setContentsMargins(0, 2, 0, 0)
+        form_s.setVerticalSpacing(10)
+        form_s.setHorizontalSpacing(16)
+        form_s.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form_s.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.dir_edit = QLineEdit()
         self.dir_edit.setPlaceholderText(str(out_save_dir()))
         if CONFIG["save_dir"]:
@@ -152,19 +179,29 @@ class SettingsDialog(QDialog):
         form_s.addRow("JPEG 质量：", self.quality_spin)
         lay.addWidget(box_save)
 
-        tip = QLabel("提示：截图界面中 Enter 复制、Ctrl+S 保存、Ctrl+T 贴图、C 复制光标颜色、Esc 取消。")
+        tip = QLabel("截图界面：Enter 复制、Ctrl+S 保存、Ctrl+T 贴图、C 复制颜色、Esc 取消。")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color:#9A9A9A;")
+        tip.setObjectName("hint")
         lay.addWidget(tip)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=self
         )
-        buttons.button(QDialogButtonBox.Ok).setText("确定")
+        ok_btn = buttons.button(QDialogButtonBox.Ok)
+        ok_btn.setText("保存")
+        ok_btn.setMinimumWidth(88)
+        accent = ui.ui_accent()
+        ok_btn.setStyleSheet(
+            f"QPushButton {{ background:{accent.name()}; color:#FFFFFF;"
+            f" border:1px solid {accent.name()}; border-radius:6px;"
+            f" font-weight:600; padding:6px 20px; }}"
+            f"QPushButton:hover {{ background:{accent.darker(112).name()};"
+            f" border-color:{accent.darker(112).name()}; }}"
+        )
         buttons.button(QDialogButtonBox.Cancel).setText("取消")
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
-        lay.addWidget(buttons)
+        root.addWidget(buttons)
 
     def _browse(self) -> None:
         path = QFileDialog.getExistingDirectory(self, "选择默认保存目录", str(out_save_dir()))
@@ -174,8 +211,12 @@ class SettingsDialog(QDialog):
     def _update_theme_btn(self) -> None:
         custom = self.theme_combo.currentData() == "custom"
         self.theme_btn.setEnabled(custom)
+        pm = QPixmap(16, 16)
+        pm.fill(self._theme_color)
+        self.theme_btn.setIcon(QIcon(pm))
+        self.theme_btn.setIconSize(QSize(14, 14))
         self.theme_btn.setText(
-            self._theme_color.name().upper() if custom else "跟随系统"
+            f" {self._theme_color.name().upper()}" if custom else "跟随系统"
         )
 
     def _pick_theme(self) -> None:

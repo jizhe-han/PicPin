@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from .config import CONFIG, history_dir
-from . import theme
+from . import theme, ui
 
 
 class HistoryManager:
@@ -90,21 +90,19 @@ class HistoryDialog(QDialog):
         super().__init__(parent)
         self.manager = manager
         self.setWindowTitle("截图历史")
-        self.resize(840, 600)
-        self.setStyleSheet(
-            "QDialog { background:#262626; }"
-            "QLabel { color:#DDD; }"
-            "QPushButton { background:#3A3A3A; color:#EEE; border:1px solid #4E4E4E;"
-            " border-radius:4px; padding:5px 12px; }"
-            "QPushButton:hover { background:#474747; }"
-            "QScrollArea { border:none; background:#262626; }"
-            "QToolButton { color:#CCC; border:1px solid transparent; border-radius:4px; }"
-            "QToolButton:hover { background:#333; border-color:#4E4E4E; }"
-        )
+        self.resize(900, 640)
+        self.setMinimumSize(620, 420)
+        self.setStyleSheet(ui.dialog_qss() + ui.thumb_qss())
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(8)
+        title = QLabel("截图历史")
+        title.setObjectName("title")
+        lay.addWidget(title)
         top = QHBoxLayout()
         self.info = QLabel("")
+        self.info.setObjectName("subtitle")
         top.addWidget(self.info)
         top.addStretch(1)
         lay.addLayout(top)
@@ -112,13 +110,15 @@ class HistoryDialog(QDialog):
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
         self.container = QWidget()
+        self.container.setObjectName("page")
         self.grid = QGridLayout(self.container)
-        self.grid.setContentsMargins(8, 8, 8, 8)
+        self.grid.setContentsMargins(0, 6, 0, 6)
         self.grid.setSpacing(10)
         self.scroll.setWidget(self.container)
         lay.addWidget(self.scroll, 1)
 
         bottom = QHBoxLayout()
+        bottom.setSpacing(8)
         bottom.addStretch(1)
         for text, slot in (
             ("打开所在文件夹", self._open_dir),
@@ -126,6 +126,8 @@ class HistoryDialog(QDialog):
             ("关闭", self.close),
         ):
             btn = QPushButton(text, self)
+            if text == "清空历史":
+                btn.setObjectName("danger")
             btn.clicked.connect(slot)
             bottom.addWidget(btn)
         lay.addLayout(bottom)
@@ -144,6 +146,7 @@ class HistoryDialog(QDialog):
         if not files:
             hint = QLabel("暂无历史截图")
             hint.setAlignment(Qt.AlignCenter)
+            hint.setObjectName("hint")
             self.grid.addWidget(hint, 0, 0, 1, 4)
             return
 
@@ -168,11 +171,7 @@ class HistoryDialog(QDialog):
 
     def _menu(self, path: Path, global_pos) -> None:
         menu = QMenu(self)
-        menu.setStyleSheet(
-            "QMenu { background:#2B2B2B; color:#E8E8E8; border:1px solid #505050; }"
-            "QMenu::item { padding:6px 22px; }"
-            f"QMenu::item:selected {{ background:{theme.accent_name()}; }}"
-        )
+        menu.setStyleSheet(ui.menu_qss())
         menu.addAction("贴到屏幕上", lambda: self._pin(path))
         menu.addAction("复制到剪贴板", lambda: self._copy(path))
         menu.addSeparator()

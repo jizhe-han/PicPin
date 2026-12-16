@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QHBoxLayout,
+    QLabel,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from . import icons, winapi
+from . import icons, ui, winapi
 from .config import APP_NAME, APP_VERSION, CONFIG, app_dir, history_dir
 from .files import copy_image_to_clipboard, render_text_image, save_image_dialog
 from .history import HistoryDialog, HistoryManager
@@ -248,21 +249,31 @@ class TrayApp(QObject):
             return
         QGuiApplication.clipboard().setText(text)
         dlg = QDialog(None)
-        dlg.setWindowTitle("识别结果（已复制到剪贴板）")
-        dlg.resize(620, 440)
+        dlg.setWindowTitle("识别结果")
+        dlg.resize(640, 460)
         dlg.setStyleSheet(
-            "QDialog { background:#262626; }"
-            "QTextEdit { background:#1E1E1E; color:#EEE; border:1px solid #444; }"
-            "QPushButton { background:#3A3A3A; color:#EEE; border:1px solid #4E4E4E;"
-            " border-radius:4px; padding:5px 14px; }"
+            ui.dialog_qss()
+            + "QTextEdit { background:#FFFFFF; color:#101828;"
+            " border:1px solid #D0D5DD; border-radius:6px; padding:8px;"
+            " selection-background-color:#DCE9F5; selection-color:#101828; }"
         )
         lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(22, 18, 22, 16)
+        lay.setSpacing(8)
+        title = QLabel("识别结果")
+        title.setObjectName("title")
+        subtitle = QLabel("已复制到剪贴板，可直接粘贴")
+        subtitle.setObjectName("subtitle")
+        lay.addWidget(title)
+        lay.addWidget(subtitle)
         box = QTextEdit(dlg)
         box.setPlainText(text)
         lay.addWidget(box, 1)
         row = QHBoxLayout()
+        row.setSpacing(8)
         row.addStretch(1)
         copy_btn = QPushButton("复制", dlg)
+        copy_btn.setObjectName("primary")
         copy_btn.clicked.connect(lambda: QGuiApplication.clipboard().setText(text))
         close_btn = QPushButton("关闭", dlg)
         close_btn.clicked.connect(dlg.accept)
@@ -402,6 +413,7 @@ def run(argv: list[str] | None = None) -> int:
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     app.setStyle("Fusion")
+    ui.apply_palette(app)
     app.setWindowIcon(icons.tray_icon())
 
     if not QSystemTrayIcon.isSystemTrayAvailable():
