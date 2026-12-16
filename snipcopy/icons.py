@@ -249,54 +249,115 @@ def icon(name: str, color: str | QColor = "#E8E8E8", size: int = 24) -> QIcon:
     return QIcon(pm)
 
 
-def app_icon_image(size: int = 256) -> QImage:
-    """应用图标：红橙渐变 + 白色取景框 + 图钉。"""
-    from PySide6.QtGui import QImage, QLinearGradient
+_ICON_GRID = 32
+_ICON_COLORS = {
+    "b": QColor("#7AB3E3"),  # 背景蓝
+    "d": QColor("#4E8CC4"),  # 背景描边
+    "h": QColor("#C9CFD6"),  # 帽子
+    "H": QColor("#8E97A3"),  # 帽子描边
+    "l": QColor("#E3E8EE"),  # 帽子高光
+    "k": QColor("#1F2328"),  # 头发
+    "y": QColor("#F8CC46"),  # 皮肤
+    "s": QColor("#DCA92E"),  # 皮肤暗部
+    "r": QColor("#E14B3C"),  # 腮红
+    "o": QColor("#F49B33"),  # 嘴
+    "O": QColor("#A9530F"),  # 嘴内
+    "w": QColor("#FFFFFF"),  # 眼白
+    "e": QColor("#15181C"),  # 瞳孔
+    "n": QColor("#E87A24"),  # 篮球
+    "N": QColor("#9C430A"),  # 篮球纹路
+    "p": QColor("#E23A2E"),  # 图钉
+    "P": QColor("#A3241A"),  # 图钉暗部
+    "m": QColor("#6F7A88"),  # 图钉金属
+}
 
+
+def _build_icon_pixels() -> dict[tuple[int, int], str]:
+    """用像素网格拼出图标：蓝色圆角底 + 灰帽中分头像 + 图钉 + 篮球。"""
+    pixels: dict[tuple[int, int], str] = {}
+
+    def fill(x0: int, y0: int, x1: int, y1: int, color: str) -> None:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if 0 <= x < _ICON_GRID and 0 <= y < _ICON_GRID:
+                    pixels[(x, y)] = color
+
+    def rounded(x0: int, y0: int, x1: int, y1: int, r: int, color: str) -> None:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                dx = min(x - x0, x1 - x)
+                dy = min(y - y0, y1 - y)
+                if dx + dy < r:
+                    continue
+                if 0 <= x < _ICON_GRID and 0 <= y < _ICON_GRID:
+                    pixels[(x, y)] = color
+
+    def disc(cx: float, cy: float, r: float, color: str) -> None:
+        for y in range(_ICON_GRID):
+            for x in range(_ICON_GRID):
+                if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r:
+                    pixels[(x, y)] = color
+
+    # 背景
+    rounded(0, 0, 31, 31, 4, "d")
+    rounded(1, 1, 30, 30, 4, "b")
+
+    # 帽子
+    rounded(5, 5, 26, 25, 6, "H")
+    rounded(6, 6, 25, 24, 6, "h")
+    fill(7, 9, 8, 18, "l")
+
+    # 帽子里的头发与脸
+    rounded(9, 9, 22, 15, 2, "k")
+    fill(15, 10, 16, 15, "y")
+    rounded(10, 13, 21, 26, 3, "y")
+    fill(20, 15, 21, 24, "s")
+
+    # 眼睛
+    fill(12, 17, 14, 19, "w")
+    fill(17, 17, 19, 19, "w")
+    fill(13, 18, 13, 19, "e")
+    fill(18, 18, 18, 19, "e")
+
+    # 腮红与嘴
+    fill(10, 20, 11, 21, "r")
+    fill(20, 20, 21, 21, "r")
+    fill(15, 22, 17, 23, "o")
+    fill(16, 23, 16, 23, "O")
+
+    # 篮球
+    disc(5.8, 26.6, 4.8, "n")
+    fill(5, 23, 5, 30, "N")
+    fill(2, 26, 9, 26, "N")
+
+    # 图钉（钉在帽子右上）
+    disc(24.5, 4.2, 3.6, "p")
+    fill(23, 2, 24, 2, "w")
+    fill(23, 8, 24, 11, "m")
+    fill(23, 12, 24, 12, "P")
+
+    return pixels
+
+
+_ICON_PIXELS = _build_icon_pixels()
+
+
+def app_icon_image(size: int = 256) -> QImage:
+    """应用图标：像素风头像（灰帽中分发型）+ 红色图钉。"""
+    from PySide6.QtGui import QImage
+
+    grid = _ICON_PIXELS
     img = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
     img.fill(Qt.transparent)
     p = QPainter(img)
-    p.setRenderHint(QPainter.Antialiasing, True)
-
-    margin = size * 0.04
-    grad = QLinearGradient(0, 0, size, size)
-    grad.setColorAt(0.0, QColor("#FF8A4C"))
-    grad.setColorAt(1.0, QColor("#DE342B"))
+    p.setRenderHint(QPainter.Antialiasing, False)
     p.setPen(Qt.NoPen)
-    p.setBrush(grad)
-    p.drawRoundedRect(
-        QRectF(margin, margin, size - margin * 2, size - margin * 2),
-        size * 0.20,
-        size * 0.20,
-    )
-
-    frame = QPen(QColor(255, 255, 255, 235), size * 0.032)
-    frame.setJoinStyle(Qt.RoundJoin)
-    p.setPen(frame)
-    p.setBrush(Qt.NoBrush)
-    p.drawRoundedRect(
-        QRectF(size * 0.18, size * 0.22, size * 0.64, size * 0.54),
-        size * 0.035,
-        size * 0.035,
-    )
-
-    white = QColor("#FFFFFF")
-    p.setPen(Qt.NoPen)
-    p.setBrush(white)
-    p.drawEllipse(QRectF(size * 0.40, size * 0.29, size * 0.20, size * 0.20))
-
-    body = QPainterPath()
-    body.moveTo(size * 0.425, size * 0.465)
-    body.lineTo(size * 0.575, size * 0.465)
-    body.lineTo(size * 0.540, size * 0.605)
-    body.lineTo(size * 0.460, size * 0.605)
-    body.closeSubpath()
-    p.drawPath(body)
-
-    needle = QPen(white, size * 0.026)
-    needle.setCapStyle(Qt.RoundCap)
-    p.setPen(needle)
-    p.drawLine(QPointF(size * 0.5, size * 0.60), QPointF(size * 0.5, size * 0.735))
+    unit = size / _ICON_GRID
+    for (x, y), color in grid.items():
+        p.fillRect(
+            QRectF(x * unit, y * unit, unit, unit),
+            _ICON_COLORS[color],
+        )
     p.end()
     return img
 
