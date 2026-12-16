@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "PicPin"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 
 DEFAULTS = {
     "hotkey_snip": "F1",
