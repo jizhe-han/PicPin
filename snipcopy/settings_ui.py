@@ -177,6 +177,9 @@ class SettingsDialog(QDialog):
         self.quality_spin.setRange(60, 100)
         self.quality_spin.setValue(int(CONFIG["jpeg_quality"]))
         form_s.addRow("JPEG 质量：", self.quality_spin)
+        save_hint = QLabel("另存为对话框会默认停在上次保存的目录")
+        save_hint.setObjectName("hint")
+        form_s.addRow(save_hint)
         lay.addWidget(box_save)
 
         tip = QLabel("截图界面：Enter / F2 复制、Ctrl+S 保存、Ctrl+T 贴图、C 复制颜色、Esc 取消。")
@@ -267,7 +270,11 @@ class SettingsDialog(QDialog):
             else self._theme_color.name()
         )
         CONFIG["magnifier_zoom"] = int(self.zoom_combo.currentData())
-        CONFIG["save_dir"] = self.dir_edit.text().strip()
+        new_dir = self.dir_edit.text().strip()
+        if new_dir != str(CONFIG["save_dir"] or ""):
+            # 改了默认目录后，不再沿用上一次另存为的目录
+            CONFIG["last_save_dir"] = ""
+        CONFIG["save_dir"] = new_dir
         CONFIG["image_format"] = self.format_combo.currentData()
         CONFIG["jpeg_quality"] = self.quality_spin.value()
         if CONFIG["save_dir"]:

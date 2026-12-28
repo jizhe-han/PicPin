@@ -27,11 +27,21 @@ def save_image(path: str, image: QImage) -> bool:
         return False
 
 
+def last_save_dir() -> Path:
+    """上次成功保存所在目录，不可用时退回默认目录。"""
+    last = str(CONFIG["last_save_dir"] or "").strip()
+    if last:
+        path = Path(last)
+        if path.is_dir():
+            return path
+    return out_save_dir()
+
+
 def save_image_dialog(parent: QWidget | None, image: QImage) -> str | None:
     ext = {"jpg": "jpg", "jpeg": "jpg", "webp": "webp"}.get(
         str(CONFIG["image_format"]).lower(), "png"
     )
-    start = out_save_dir() / f"{default_stem()}.{ext}"
+    start = last_save_dir() / f"{default_stem()}.{ext}"
     path, _selected = QFileDialog.getSaveFileName(
         parent,
         "保存截图",
@@ -42,7 +52,9 @@ def save_image_dialog(parent: QWidget | None, image: QImage) -> str | None:
         return None
     if not Path(path).suffix:
         path += f".{ext}"
-    save_image(path, image)
+    if save_image(path, image):
+        CONFIG["last_save_dir"] = str(Path(path).resolve().parent)
+        CONFIG.save()
     return path
 
 

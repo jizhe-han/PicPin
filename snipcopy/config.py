@@ -22,6 +22,7 @@ DEFAULTS = {
     "auto_save_history": True,
     "history_limit": 200,
     "save_dir": "",
+    "last_save_dir": "",
     "image_format": "png",  # png / jpg / webp
     "jpeg_quality": 92,
     "start_on_boot": False,
